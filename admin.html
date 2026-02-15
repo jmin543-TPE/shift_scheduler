@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理後台 - 班表管理</title>
+    <style>
+        /* 強制重設間距 */
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; font-family: "Microsoft JhengHei", sans-serif; background: #f0f2f5; color: #333; }
+
+        /* --- 管理員專屬 Header --- */
+        .admin-header {
+            background-color: #343a40; /* 深灰色背景區隔管理員身分 */
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        .admin-header h2 { margin: 0; font-size: 1.4rem; }
+        
+        .btn-logout {
+            background-color: #6c757d;
+            color: white;
+            padding: 8px 16px;
+            border: 1px solid #999;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .btn-logout:hover { background-color: #5a6268; }
+
+        .admin-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 15px 40px 15px;
+        }
+
+        .card { 
+            background: white; 
+            border-radius: 8px; 
+            padding: 20px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        h3 { margin-top: 0; border-left: 4px solid #007bff; padding-left: 10px; }
+
+        .control-group { 
+            display: flex; 
+            gap: 15px; 
+            align-items: center; 
+            margin: 15px 0; 
+            flex-wrap: wrap;
+        }
+
+        input[type="month"] { 
+            padding: 10px; 
+            border: 1px solid #ddd; 
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        .btn { 
+            padding: 10px 20px; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            transition: 0.2s;
+        }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-primary:hover { background: #0056b3; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #218838; }
+
+        .status-badge { 
+            padding: 6px 12px; 
+            border-radius: 20px; 
+            font-size: 0.9rem; 
+            font-weight: bold;
+        }
+        .status-open { background: #e3fcef; color: #155724; border: 1px solid #c3e6cb; }
+        .status-locked { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        @media (max-width: 600px) {
+            .admin-header h2 { font-size: 1.1rem; }
+            .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="admin-header">
+        <h2>🛠️ 管理後台 - 班表控制</h2>
+        <button onclick="logout()" class="btn-logout">登出系統</button>
+    </div>
+
+    <div class="admin-container">
+        
+        <div class="card">
+            <h3>預假階段控制</h3>
+            <div class="control-group">
+                <span>開放月份：</span>
+                <input type="month" id="targetMonthInput">
+                <button class="btn btn-primary" onclick="updateSettings()">更新月份</button>
+            </div>
+            <hr style="border:0; border-top:1px solid #eee;">
+            <div class="control-group">
+                <span>當前狀態：</span>
+                <span id="lockStatusBadge" class="status-badge">載入中...</span>
+                <button id="lockBtn" class="btn" onclick="toggleLock()"></button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>班表生成</h3>
+            <p style="color: #666; font-size: 0.9rem;">
+                這將根據員工提交的預假資料，自動填補空缺班次。<br>
+                <strong>注意：按下後系統會自動鎖定該月份的修改權限。</strong>
+            </p>
+            <button class="btn btn-success" style="width:100%; font-size:1.1rem;" onclick="generateSchedule()">🚀 執行自動排班</button>
+        </div>
+
+<div class="card">
+    <h3>👥 員工帳號管理</h3>
+    <div style="margin-bottom: 15px;">
+        <button class="btn btn-primary" onclick="showAddUserForm()">+ 新增員工</button>
+    </div>
+    
+    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+        <thead>
+            <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                <th style="padding: 10px; text-align: left;">姓名</th>
+                <th style="padding: 10px; text-align: left;">帳號</th>
+                <th style="padding: 10px; text-align: left;">權限</th>
+                <th style="padding: 10px; text-align: center;">操作</th>
+            </tr>
+        </thead>
+        <tbody id="userTableBody">
+            </tbody>
+    </table>
+</div>
+
+<div id="userModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); align-items:center; justify-content:center;">
+    <div style="background:white; padding:25px; border-radius:10px; width:90%; max-width:400px;">
+        <h3 id="modalTitle">新增使用者</h3>
+        <input type="hidden" id="editUserId">
+        <label>姓名：</label><br>
+        <input type="text" id="userName" style="width:100%; padding:8px; margin:10px 0;"><br>
+        <label>帳號：</label><br>
+        <input type="text" id="userAccount" style="width:100%; padding:8px; margin:10px 0;"><br>
+        <label>密碼：</label><br>
+        <input type="password" id="userPassword" placeholder="留空則不修改 (編輯時)" style="width:100%; padding:8px; margin:10px 0;"><br>
+        <label>角色：</label><br>
+        <select id="userRole" style="width:100%; padding:8px; margin:10px 0;">
+            <option value="staff">一般員工 (staff)</option>
+            <option value="admin">管理者 (admin)</option>
+        </select>
+        <div style="text-align:right; margin-top:20px;">
+            <button class="btn" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveUser()">確認儲存</button>
+        </div>
+    </div>
+</div>
+
+    </div>
+
+    <script>
+        // 確保已登入
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) window.location.href = 'index.html';
+
+        async function fetchSettings() {
+            try {
+                // 借用 user-status 路由來取得系統設定
+                const res = await fetch(`/api/user-status?userId=${currentUser.id}`);
+                const data = await res.json();
+                const { target_month, is_locked } = data.settings;
+
+                document.getElementById('targetMonthInput').value = target_month;
+                const badge = document.getElementById('lockStatusBadge');
+                const lBtn = document.getElementById('lockBtn');
+
+                if (is_locked) {
+                    badge.innerText = "🔒 已鎖定 (員工不可修改)";
+                    badge.className = "status-badge status-locked";
+                    lBtn.innerText = "解鎖預假";
+                    lBtn.className = "btn btn-primary";
+                } else {
+                    badge.innerText = "🔓 開放中 (員工可填寫)";
+                    badge.className = "status-badge status-open";
+                    lBtn.innerText = "鎖定預假";
+                    lBtn.className = "btn btn-danger";
+                }
+            } catch (err) { console.error("抓取設定失敗", err); }
+        }
+
+        async function postSettings(newMonth, newLock) {
+            try {
+                const res = await fetch('/api/admin/update-settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ 
+                        target_month: newMonth, 
+                        is_locked: newLock 
+                    })
+                });
+                const result = await res.json();
+                if(result.success) {
+                    alert("設定已更新");
+                    fetchSettings();
+                }
+            } catch (err) { alert("更新失敗"); }
+        }
+
+        function updateSettings() {
+            const m = document.getElementById('targetMonthInput').value;
+            if(!m) return alert("請選擇月份");
+            postSettings(m, null);
+        }
+
+        function toggleLock() {
+            const isLockedNow = document.getElementById('lockBtn').innerText === "鎖定預假";
+            postSettings(null, isLockedNow ? 1 : 0);
+        }
+
+        async function generateSchedule() {
+            const m = document.getElementById('targetMonthInput').value;
+            if(!confirm(`確定要產生 ${m} 的班表嗎？這會同時鎖定預假功能。`)) return;
+            
+            // 這裡預留給下一階段的自動排班邏輯
+            alert("正在分析員工預假並計算最優班表中...\n(功能串接中)");
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'index.html';
+        }
+
+        // 取得並渲染使用者列表
+async function loadUsers() {
+    try {
+        const res = await fetch('/api/admin/users');
+        
+        // --- 新增這段檢查 ---
+        if (!res.ok) {
+            const errorText = await res.text();
+            console.error("伺服器報錯了：", errorText);
+            return;
+        }
+        // ------------------
+
+        const users = await res.json();
+        const tbody = document.getElementById('userTableBody');
+        if (!tbody) return; // 確保元素存在
+
+        tbody.innerHTML = users.map(user => `
+            <tr style="border-bottom: 1px solid #eee;">
+                <td style="padding: 10px;">${user.name}</td>
+                <td style="padding: 10px;">${user.username}</td>
+                <td style="padding: 10px;"><span class="status-badge ${user.role==='admin'?'status-locked':'status-open'}">${user.role}</span></td>
+                <td style="padding: 10px; text-align: center;">
+                    <button onclick="editUser(${JSON.stringify(user).replace(/"/g, '&quot;')})" style="color:#007bff; border:none; background:none; cursor:pointer;">修改</button>
+                    <button onclick="deleteUser(${user.id})" style="color:#dc3545; border:none; background:none; cursor:pointer; margin-left:10px;">刪除</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        console.error("解析 JSON 失敗，內容可能是空的或非 JSON 格式", err);
+    }
+}
+
+// 彈窗控制
+function showAddUserForm() {
+    document.getElementById('modalTitle').innerText = "新增使用者";
+    document.getElementById('editUserId').value = "";
+    document.getElementById('userName').value = "";
+    document.getElementById('userAccount').value = "";
+    document.getElementById('userAccount').disabled = false;
+    document.getElementById('userModal').style.display = 'flex';
+}
+
+function editUser(user) {
+    document.getElementById('modalTitle').innerText = "修改使用者";
+    document.getElementById('editUserId').value = user.id;
+    document.getElementById('userName').value = user.name;
+    document.getElementById('userAccount').value = user.username;
+    document.getElementById('userAccount').disabled = true; // 帳號通常不開放修改
+    document.getElementById('userRole').value = user.role;
+    document.getElementById('userModal').style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('userModal').style.display = 'none';
+}
+
+// 儲存邏輯 (新增或修改)
+async function saveUser() {
+    const id = document.getElementById('editUserId').value;
+    const userData = {
+        name: document.getElementById('userName').value,
+        username: document.getElementById('userAccount').value,
+        password: document.getElementById('userPassword').value,
+        role: document.getElementById('userRole').value
+    };
+
+    const url = id ? `/api/admin/users/${id}` : '/api/admin/users';
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+        method: method,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(userData)
+    });
+    
+    const result = await res.json();
+    if(result.success) {
+        alert("操作成功");
+        closeModal();
+        loadUsers();
+    } else {
+        alert(result.message);
+    }
+}
+
+// 刪除邏輯
+async function deleteUser(id) {
+    if(!confirm("確定要刪除此員工嗎？其預假資料也會一併刪除！")) return;
+    const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+    const result = await res.json();
+    if(result.success) loadUsers();
+}
+
+// 在最後記得呼叫 loadUsers()
+loadUsers();
+
+
+        // 初始化
+        fetchSettings();
+    </script>
+</body>
+</html>

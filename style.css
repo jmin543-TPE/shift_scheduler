@@ -1,0 +1,73 @@
+/* 設定整個網頁背景與字型 */
+body {
+    font-family: "Microsoft JhengHei", Arial, sans-serif; /* 微軟正黑體 */
+    background-color: #f0f2f5; /* 淺灰色背景，保護眼睛 */
+    display: flex;             /* 使用 Flexbox 排版 */
+    justify-content: center;   /* 水平置中 */
+    align-items: center;       /* 垂直置中 */
+    height: 100vh;            /* 設定高度為視窗的 100% */
+    margin: 0;
+}
+
+/* 白色登入卡片 */
+.login-container {
+    background-color: white;
+    padding: 2rem;            /* 內距，讓內容不要貼邊 */
+    border-radius: 10px;      /* 圓角 */
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); /* 陰影，增加立體感 */
+    width: 100%;
+    max-width: 400px;         /* 卡片最寬 400px */
+}
+
+.login-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.login-header h2 {
+    color: #333;
+    margin-bottom: 0.5rem;
+}
+
+.login-header p {
+    color: #666;
+    font-size: 0.9rem;
+}
+
+/* 輸入框區塊 */
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: #333;
+    font-weight: bold;
+}
+
+.form-group input {
+    width: 100%;              /* 寬度填滿 */
+    padding: 0.8rem;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 1rem;
+    box-sizing: border-box;   /* 確保 padding 不會撐大寬度 */
+}
+
+/* 登入按鈕 */
+.login-btn {
+    width: 100%;
+    padding: 0.8rem;
+    background-color: #007bff; /* 藍色 */
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 1rem;
+    cursor: pointer;          /* 滑鼠移上去會變手手 */
+    transition: background-color 0.3s;
+}
+
+.login-btn:hover {
+    background-color: #0056b3; /* 滑鼠移上去變深藍色 */
+}

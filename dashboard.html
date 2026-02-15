@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>預假系統 - 員工大廳</title>
+    <style>
+        /* 強制重設所有間距，防止被外部 CSS 擠掉 */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft JhengHei", sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 10px;
+        }
+
+        /* --- 重新設計的 Header，確保內容可見 --- */
+        .header-box {
+            background-color: #ffffff;
+            padding: 15px 20px;
+            border-bottom: 3px solid #007bff;
+            display: flex;
+            justify-content: space-between; /* 確保左右撐開 */
+            align-items: center;
+            width: 100%;
+            min-height: 70px; /* 給予固定高度 */
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .header-box h2 {
+            margin: 0;
+            font-size: 1.4rem;
+            color: #333;
+            display: block; /* 確保是區塊元素 */
+        }
+
+        .btn-logout {
+            background-color: #dc3545; /* 改成紅色比較明顯 */
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        /* 狀態列 */
+        .info-bar {
+            background: #fff;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            border-left: 5px solid #28a745;
+        }
+
+        /* 日曆 */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .calendar-header {
+            text-align: center;
+            font-weight: bold;
+            padding: 10px 0;
+            background: #eee;
+            border-radius: 3px;
+        }
+
+        .calendar-day {
+            border: 1px solid #ddd;
+            padding: 5px;
+            min-height: 85px;
+            background: #fff;
+        }
+
+        .day-number {
+            font-weight: bold;
+            font-size: 1.1rem;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .shift-label {
+            display: flex;
+            align-items: center;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-bottom: 3px;
+        }
+
+        .shift-label input {
+            margin-right: 5px;
+        }
+
+        /* 底部儲存列 */
+        .action-bar {
+            margin-top: 20px;
+            text-align: center;
+            padding: 20px;
+            background: #fff;
+            border-radius: 8px;
+        }
+
+        .btn-save {
+            background-color: #28a745;
+            color: white;
+            padding: 15px 50px;
+            border: none;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3);
+        }
+
+        .btn-save:disabled { background-color: #ccc; box-shadow: none; }
+
+        @media (max-width: 600px) {
+            .header-box h2 { font-size: 1.1rem; }
+            .calendar-day { min-height: 65px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-box">
+        <h2 id="welcomeMsg">載入中...</h2>
+        <button onclick="logout()" class="btn-logout">登出系統</button>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="info-bar">
+            當前月份：<span id="displayMonth" style="font-weight:bold;">---</span> 
+            | 狀態：<span id="lockStatus" style="font-weight:bold;">---</span>
+        </div>
+
+        <div id="calendar" class="calendar-grid">
+            </div>
+
+        <div class="action-bar">
+            <button id="saveBtn" onclick="saveToDatabase()" class="btn-save">💾 儲存預假設定</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 這裡開始與之前的邏輯相同 ---
+        const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        if (!currentUser) window.location.href = 'index.html';
+
+        let tempLeaves = []; 
+        let currentSettings = {};
+
+        async function initDashboard() {
+            try {
+                // 檢查是否成功抓到 DOM
+                const welcome = document.getElementById('welcomeMsg');
+                welcome.innerText = `👋 嗨，${currentUser.name}`;
+                
+                const response = await fetch(`/api/user-status?userId=${currentUser.id}`);
+                const data = await response.json();
+
+                currentSettings = data.settings || { target_month: "2026-03", is_locked: 0 };
+                tempLeaves = (data.leaves || []).map(l => ({ date: l.target_date, shift: l.shift_type }));
+
+                document.getElementById('displayMonth').innerText = currentSettings.target_month;
+                document.getElementById('lockStatus').innerText = currentSettings.is_locked ? "🔒 已鎖定" : "🔓 開放中";
+                document.getElementById('saveBtn').disabled = !!currentSettings.is_locked;
+
+                renderCalendar();
+            } catch (error) {
+                console.error(error);
+                document.getElementById('welcomeMsg').innerText = "❌ 資料載入失敗";
+            }
+        }
+
+        function renderCalendar() {
+            const calendarEl = document.getElementById('calendar');
+            calendarEl.innerHTML = "";
+
+            const [year, month] = currentSettings.target_month.split('-').map(Number);
+            
+            // 星期頭
+            ['日', '一', '二', '三', '四', '五', '六'].forEach(d => {
+                const h = document.createElement('div');
+                h.className = 'calendar-header';
+                h.innerText = d;
+                calendarEl.appendChild(h);
+            });
+
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) calendarEl.appendChild(document.createElement('div'));
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const hasDay = tempLeaves.some(l => l.date === dateStr && l.shift === 'day');
+                const hasNight = tempLeaves.some(l => l.date === dateStr && l.shift === 'night');
+
+                const el = document.createElement('div');
+                el.className = 'calendar-day';
+                
+                el.innerHTML = `
+                    <span class="day-number">${day}</span>
+                    <label class="shift-label">
+                        <input type="checkbox" onchange="updateLocalState('${dateStr}', 'day', this)" 
+                        ${currentSettings.is_locked ? 'disabled' : ''} ${hasDay ? 'checked' : ''}> 早班
+                    </label>
+                    <label class="shift-label">
+                        <input type="checkbox" onchange="updateLocalState('${dateStr}', 'night', this)" 
+                        ${currentSettings.is_locked ? 'disabled' : ''} ${hasNight ? 'checked' : ''}> 晚班
+                    </label>
+                `;
+                calendarEl.appendChild(el);
+            }
+        }
+
+        function updateLocalState(date, shift, checkbox) {
+            if (checkbox.checked) {
+                tempLeaves.push({ date, shift });
+            } else {
+                tempLeaves = tempLeaves.filter(l => !(l.date === date && l.shift === shift));
+            }
+        }
+
+        async function saveToDatabase() {
+            const btn = document.getElementById('saveBtn');
+            btn.innerText = "儲存中...";
+            try {
+                const res = await fetch('/api/save-leaves-batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: currentUser.id,
+                        targetMonth: currentSettings.target_month,
+                        leaves: tempLeaves
+                    })
+                });
+                const result = await res.json();
+                alert(result.success ? "🎉 儲存成功！" : "❌ 失敗：" + result.message);
+            } catch (err) { alert("連線錯誤"); }
+            btn.innerText = "💾 儲存預假設定";
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'index.html';
+        }
+
+        initDashboard();
+    </script>
+</body>
+</html>
